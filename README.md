@@ -93,7 +93,17 @@ python -m pytest
 
 `GET /api/admin/podcast/episodes/{episode_id}/risk-flags?status=open&source=ai&risk_type=other&limit=50&offset=0`
 
-返回 `{"episode_id", "total", "limit", "offset", "items"}`，按 `start_sec` 升序。软删除的行不出现在列表里。
+| 参数 | 类型 | 必填 | 默认 | 说明 |
+| --- | --- | --- | --- | --- |
+| `episode_id` | 路径 UUID | 是 | — | 节目 id，跨组织或不存在一律 404 |
+| `status` | 枚举 | 否 | 全部 | `open` / `removed` / `authorized` / `false_positive`，越界 422 |
+| `source` | 枚举 | 否 | 全部 | `ai` / `staff` |
+| `risk_type` | 枚举 | 否 | 全部 | `third_party_info` / `undisclosed_business_data` / `unauthorized_brand` / `other` |
+| `limit` | 整数 | 否 | 50 | 1..200，越界 422 |
+| `offset` | 整数 | 否 | 0 | ≥0，用于翻页 |
+
+返回 `{"episode_id", "total", "limit", "offset", "items"}`，固定按 `start_sec` 升序（同起点再按 risk_type、source 排），
+`total` 是过滤后的全量条数，不受 limit 影响。软删除的行不出现在列表与 total 里。
 
 ### 3. 逐条处理
 
@@ -129,9 +139,32 @@ python -m pytest
 
 ## 数据模型
 
-`content_risk_flags`：`id / org_id / site_id / episode_id / source / risk_type / start_sec / end_sec /
-transcript_excerpt / ai_confidence / status / resolution_note / authorization_id / resolved_by / resolved_at /
-created_at / created_by / updated_at / deleted_at`。
+`content_risk_flags` 全字段：
+
+| 字段 | 类型 | 可空 | 默认 | 约束/索引 |
+| --- | --- | --- | --- | --- |
+| `id` | uuid | 否 | 应用侧 uuid4 | 主键 |
+| `org_id` | uuid | 否 | — | 索引 `ix_content_risk_flags_org_id`，所有查询必带 |
+| `site_id` | uuid | 是 | — | 跟着节目带下来 |
+| `episode_id` | uuid | 否 | — | 外键 → `podcast_episodes.id`（RESTRICT） |
+| `source` | varchar(16) | 否 | — | CHECK：`ai` / `staff` |
+| `risk_type` | varchar(32) | 否 | — | CHECK：`third_party_info` / `undisclosed_business_data` / `unauthorized_brand` / `other` |
+| `start_sec` | integer | 否 | — | CHECK `>= 0` |
+| `end_sec` | integer | 否 | — | CHECK `> start_sec` |
+| `transcript_excerpt` | text | 否 | — | CHECK 长度 1..2000 |
+| `ai_confidence` | numeric(4,3) | 是 | — | CHECK 0..1，且 `source='staff'` 时必须为空 |
+| `status` | varchar(16) | 否 | `'open'` | CHECK 四值；与 `resolved_at` 双向绑定 |
+| `resolution_note` | text | 是 | — | `false_positive` 时必须有非空白值 |
+| `authorization_id` | uuid | 是 | — | 外键 → `podcast_authorizations.id`（RESTRICT）；`authorized` 时必须非空 |
+| `resolved_by` | uuid | 是 | — | 网关注入的 `X-User-Id` |
+| `resolved_at` | timestamptz | 是 | — | `open` 时必须为空，其它状态必须非空 |
+| `created_at` | timestamptz | 否 | `now()` | — |
+| `created_by` | uuid | 是 | — | 导入人 |
+| `updated_at` | timestamptz | 否 | `now()` | 更新时刷新 |
+| `deleted_at` | timestamptz | 是 | — | 软删除；软删后不占幂等键 |
+
+索引：`uq_content_risk_flags_idempotency`（UNIQUE `episode_id, source, start_sec, risk_type` WHERE `deleted_at IS NULL`）、
+`ix_content_risk_flags_episode_status`（`episode_id, status`，给列表与闸门用）、`ix_content_risk_flags_org_id`。
 
 业务表统一带 `id(UUID) / org_id / site_id / created_at / created_by / updated_at / deleted_at`，删除一律软删除。
 `ai_confidence` 是 `NUMERIC(4,3)` 且只允许 0..1；员工手动标红不允许带置信度（避免把人的判断伪装成模型概率）。

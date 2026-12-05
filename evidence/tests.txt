@@ -28,4 +28,4 @@ tests/test_schema_guards.py::test_alembic_has_single_head
     util.warn_deprecated(
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-====================== 109 passed, 4 warnings in 11.53s =======================
+====================== 109 passed, 4 warnings in 12.38s =======================
