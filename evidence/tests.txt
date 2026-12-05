@@ -4,12 +4,12 @@ rootdir: C:\Users\36315\Documents\deepseek-harness\default-workspace\deliveries\
 configfile: pytest.ini
 testpaths: tests
 plugins: anyio-4.15.1, hypothesis-6.170.28, cov-7.1.0, rerunfailures-16.7, xdist-3.8.0
-collected 109 items
+collected 112 items
 
 tests\test_api_contract.py ...............                               [ 13%]
-tests\test_authorization_gate.py ..............                          [ 26%]
-tests\test_import_idempotency.py .......................                 [ 47%]
-tests\test_processing_rules.py .........................                 [ 70%]
+tests\test_authorization_gate.py ..............                          [ 25%]
+tests\test_import_idempotency.py .........................               [ 48%]
+tests\test_processing_rules.py ..........................                [ 71%]
 tests\test_samples_and_readme.py ..............                          [ 83%]
 tests\test_schema_guards.py ..................                           [100%]
 
@@ -28,4 +28,4 @@ tests/test_schema_guards.py::test_alembic_has_single_head
     util.warn_deprecated(
 
 -- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
-====================== 109 passed, 4 warnings in 12.38s =======================
+====================== 112 passed, 4 warnings in 11.86s =======================

@@ -238,6 +238,36 @@ def test_resolution_timestamp_is_timezone_aware(client, episode):
     assert abs((dt.datetime.now(tz=dt.timezone.utc) - resolved_at).total_seconds()) < 120
 
 
+def test_state_machine_full_matrix(client, episode, authorization):
+    """open → removed / authorized / false_positive → 回 open 清场：三条路径逐条断言。"""
+    import_batch(client, episode.id, [flag_body(start_sec=i) for i in (100, 200, 300)])
+    by_start = {item["start_sec"]: item["id"] for item in list_flags(client, episode.id).json()["items"]}
+
+    removed = patch_flag(client, by_start[100], {"status": "removed"}).json()
+    authorized = patch_flag(
+        client, by_start[200], {"status": "authorized", "authorization_id": str(authorization.id)}
+    ).json()
+    false_positive = patch_flag(
+        client, by_start[300], {"status": "false_positive", "resolution_note": "公开数据，误报"}
+    ).json()
+
+    assert removed["status"] == "removed"
+    assert authorized["status"] == "authorized"
+    assert false_positive["status"] == "false_positive"
+    for body in (removed, authorized, false_positive):
+        assert body["resolved_by"] is not None
+        assert body["resolved_at"] is not None
+
+    for flag_id in by_start.values():
+        reopened = patch_flag(client, flag_id, {"status": "open"}).json()
+        assert reopened["status"] == "open"
+        assert reopened["resolved_by"] is None
+        assert reopened["resolved_at"] is None
+        assert reopened["authorization_id"] is None
+
+    assert gate(client, episode.id).json()["open_count"] == 3
+
+
 def test_gate_after_processing_single_flag(client, episode):
     """处理完唯一一条 open 标红后，闸门从未通过变成通过（与验收 3 互补）。"""
     flag = _first_flag(client, episode)

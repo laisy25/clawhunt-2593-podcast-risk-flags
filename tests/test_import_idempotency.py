@@ -14,6 +14,7 @@ from conftest import (
     headers,
     import_batch,
     list_flags,
+    patch_flag,
 )
 from app.db import get_session_factory
 from app.schemas import RiskFlagIn
@@ -252,6 +253,30 @@ def test_import_never_changes_episode_publish_state(client, published_episode, d
     assert before == after
     assert after.publish_state == "published"
     assert after.deleted_at is None
+
+
+def test_duplicate_import_keeps_authorization_link(client, episode, authorization):
+    """重复导入不会把已经补过授权的标红改回 open，也不丢 authorization_id。"""
+    import_batch(client, episode.id, [flag_body(start_sec=120)])
+    flag_id = list_flags(client, episode.id).json()["items"][0]["id"]
+    patch_flag(
+        client,
+        flag_id,
+        {"status": "authorized", "authorization_id": str(authorization.id), "resolution_note": "已补签"},
+    )
+    again = import_batch(client, episode.id, [flag_body(start_sec=120)])
+    assert again.json()["duplicates"] == 1
+    item = list_flags(client, episode.id).json()["items"][0]
+    assert item["status"] == "authorized"
+    assert item["authorization_id"] == str(authorization.id)
+
+
+def test_cross_episode_same_start_and_type_does_not_conflict(client, episode, published_episode):
+    """幂等键按集作用域：两集同起点、同风险类型可以各自有一条。"""
+    import_batch(client, episode.id, [flag_body(start_sec=120)])
+    import_batch(client, published_episode.id, [flag_body(start_sec=120)])
+    assert list_flags(client, episode.id).json()["total"] == 1
+    assert list_flags(client, published_episode.id).json()["total"] == 1
 
 
 def test_import_does_not_write_to_other_org(client, episode, foreign_episode, db):

@@ -12,7 +12,7 @@ AI 输出只进复核队列：不直接对外发送、不自动删改节目、�
 | 接口 | `app/api/podcast_risk_flags.py`（批量导入 / 列表 / 逐条处理 / 授权闸门） |
 | 业务规则 | `app/services/risk_flags.py`（幂等导入、状态机、授权书校验、闸门） |
 | 虚构样例 | `samples/episode_transcript_fictional.md`、`samples/risk_flags_fictional.json`、`samples/authorizations/AUTH-FICT-0001.md` |
-| 接口测试 | `tests/` 共 6 个文件、60 条用例，真连 PostgreSQL 16.9 |
+| 接口测试 | `tests/` 共 6 个文件、112 条用例，真连 PostgreSQL 16.9 |
 | 证据 | `evidence/tests.txt`（pytest 全量输出）、`evidence/smoke.txt`（真实调用走一遍）、`evidence/schema.txt`（库里的表结构） |
 | 说明 | 本 README |
 
@@ -197,7 +197,7 @@ python -m pytest
 
 ## 测试与证据
 
-6 个测试文件、60 条用例，全部跑在真实 PostgreSQL 16.9 上（不是 SQLite mock）：
+6 个测试文件、112 条用例，全部跑在真实 PostgreSQL 16.9 上（不是 SQLite mock）：
 
 | 文件 | 覆盖 |
 | --- | --- |
