@@ -213,6 +213,17 @@ python -m pytest          # 末行给出 passed 汇总；evidence/tests.txt 是�
 python scripts/smoke.py   # 端到端真实调用，输出写 evidence/smoke.txt
 ```
 
+`evidence/` 三份文件怎么生成（本机验证环境：Windows 11 + Python 3.14.0 + pytest 9.2.0 + psycopg 3.3.9 +
+SQLAlchemy 2.1.9 + Alembic 1.20.1 + PostgreSQL 16.9，测试库与演示库是两个独立 database）：
+
+| 证据 | 生成命令 | 说明 |
+| --- | --- | --- |
+| `evidence/tests.txt` | `python scripts/run_tests.py` | 内部跑 `python -m pytest`，用 UTF-8 抓完整输出落盘（避免 PowerShell 写成 UTF-16） |
+| `evidence/smoke.txt` | `python scripts/smoke.py` | 连演示库走一遍：导入 → 重复导入 → 闸门拦截 → 逐条处理 → 放行 → 422 复核 |
+| `evidence/schema.txt` | `psql -c '\d+ content_risk_flags'` 等五条命令 | 表结构、索引定义、约束定义各一段，由脚本收集成文 |
+
+这些脚本只读环境变量、不写死连接串；换机器只需改 `DATABASE_URL` / `TEST_DATABASE_URL`。
+
 ## 范围与取舍
 
 - 不含真实登录/权限体系：`X-Org-Id`、`X-User-Id` 由网关注入，本单只做组织隔离与操作人留痕。
