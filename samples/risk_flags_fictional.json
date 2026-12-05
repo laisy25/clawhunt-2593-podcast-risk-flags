@@ -1,0 +1,68 @@
+{
+  "dataset": "clawhunt-2593-fictional-demo-v1",
+  "declaration": "本文件全部为虚构数据：人物、企业、品牌、数字与事件均为编写，用于演示标红复核队列，不对应任何真实个人或企业。",
+  "episode": {
+    "episode_no": 101,
+    "title": "第 101 期 · 产业园里的咖啡生意（虚构）",
+    "publish_state": "draft",
+    "transcript_uri": "samples/episode_transcript_fictional.md"
+  },
+  "authorization": {
+    "doc_no": "AUTH-FICT-0001",
+    "status": "active",
+    "signed_at": "2026-09-01T02:00:00Z",
+    "valid_until": "2027-06-30T15:59:59Z",
+    "scope": "虚构授权：允许在节目中引用虚构来宾甲所属工作室的公开信息",
+    "file_ref": "samples/authorizations/AUTH-FICT-0001.md"
+  },
+  "flags": [
+    {
+      "source": "ai",
+      "risk_type": "third_party_info",
+      "start_sec": 120,
+      "end_sec": 138,
+      "transcript_excerpt": "这位是虚构来宾甲，他以前在一家叫「星海物流（虚构）」的公司做过三年仓储主管",
+      "ai_confidence": 0.88
+    },
+    {
+      "source": "ai",
+      "risk_type": "undisclosed_business_data",
+      "start_sec": 305,
+      "end_sec": 330,
+      "transcript_excerpt": "我们内部测算过，一个 20 平的档口，单店月流水做到 42 万是不难的，这个数我们还没对外说过。",
+      "ai_confidence": 0.91
+    },
+    {
+      "source": "staff",
+      "risk_type": "unauthorized_brand",
+      "start_sec": 451,
+      "end_sec": 470,
+      "transcript_excerpt": "片头这段背景音乐用的是「声浪唱片（虚构）」的一首广告曲，剪辑同事先垫上了，版权还没走完。",
+      "ai_confidence": null
+    },
+    {
+      "source": "ai",
+      "risk_type": "other",
+      "start_sec": 550,
+      "end_sec": 564,
+      "transcript_excerpt": "我们排班表上其实还有个没公开的安排，就是周末会多留一个人专门做手冲。",
+      "ai_confidence": 0.63
+    },
+    {
+      "source": "staff",
+      "risk_type": "third_party_info",
+      "start_sec": 662,
+      "end_sec": 675,
+      "transcript_excerpt": "想找虚构来宾甲合作的听友，可以通过节目简介里的方式联系他的工作室。",
+      "ai_confidence": null
+    },
+    {
+      "source": "ai",
+      "risk_type": "unauthorized_brand",
+      "start_sec": 820,
+      "end_sec": 838,
+      "transcript_excerpt": "画面右下角这个「云岭咖啡（虚构）」的 logo 是上一期留下的素材，这期还没拿到授权。",
+      "ai_confidence": 0.79
+    }
+  ]
+}

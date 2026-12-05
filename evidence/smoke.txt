@@ -1,0 +1,32 @@
+== 0. 准备 ==
+样例数据：clawhunt-2593-fictional-demo-v1
+声明：本文件全部为虚构数据：人物、企业、品牌、数字与事件均为编写，用于演示标红复核队列，不对应任何真实个人或企业。
+节目 4597390e-b69f-40de-bbe3-b08ef4024c0b（第 101 期，publish_state=draft）
+授权书 27813a94-7942-4076-90a7-1b699019c4e2（AUTH-FICT-0001，active）
+
+== 1. 首次导入 AI/员工标红 ==
+POST /api/admin/podcast/episodes/4597390e-b69f-40de-bbe3-b08ef4024c0b/risk-flags -> 200 received=6 inserted=6 duplicates=0
+
+== 2. 同一批再导一次（验收 1：记录数不变）==
+inserted=0 duplicates=6；total 6 -> 6
+
+== 3. 授权闸门（验收 3：有 open 标红不通过）==
+GET /api/admin/podcast/episodes/4597390e-b69f-40de-bbe3-b08ef4024c0b/authorization-gate -> passed=False open_count=6 total=6
+
+== 4. 员工逐条处理 ==
+PATCH  120s third_party_info           -> 200 removed
+PATCH  305s undisclosed_business_data  -> 200 authorized
+PATCH  451s unauthorized_brand         -> 200 false_positive
+PATCH  550s other                      -> 200 removed
+PATCH  662s third_party_info           -> 200 authorized
+PATCH  820s unauthorized_brand         -> 200 false_positive
+
+== 5. 全处理后闸门放行 ==
+passed=True open_count=0 total=6
+
+== 6. authorized 未带授权书必须 422（验收 2）==
+先改判为 open -> 200 open
+不带 authorization_id -> 422 {'code': 'authorization_required', 'message': '标记为 authorized 必须关联授权书 authorization_id', 'field': 'authorization_id'}
+闸门重新拦截：passed=False open_count=1
+
+OK：导入幂等、逐条处理、闸门联动全部按预期工作。

@@ -1,0 +1,134 @@
+>>> \d+ content_risk_flags
+                                                           Table "public.content_risk_flags"
+       Column       |           Type           | Collation | Nullable |          Default          | Storage  | Compression | Stats target | Description 
+--------------------+--------------------------+-----------+----------+---------------------------+----------+-------------+--------------+-------------
+ id                 | uuid                     |           | not null |                           | plain    |             |              | 
+ org_id             | uuid                     |           | not null |                           | plain    |             |              | 
+ site_id            | uuid                     |           |          |                           | plain    |             |              | 
+ episode_id         | uuid                     |           | not null |                           | plain    |             |              | 
+ source             | character varying(16)    |           | not null |                           | extended |             |              | 
+ risk_type          | character varying(32)    |           | not null |                           | extended |             |              | 
+ start_sec          | integer                  |           | not null |                           | plain    |             |              | 
+ end_sec            | integer                  |           | not null |                           | plain    |             |              | 
+ transcript_excerpt | text                     |           | not null |                           | extended |             |              | 
+ ai_confidence      | numeric(4,3)             |           |          |                           | main     |             |              | 
+ status             | character varying(16)    |           | not null | 'open'::character varying | extended |             |              | 
+ resolution_note    | text                     |           |          |                           | extended |             |              | 
+ authorization_id   | uuid                     |           |          |                           | plain    |             |              | 
+ resolved_by        | uuid                     |           |          |                           | plain    |             |              | 
+ resolved_at        | timestamp with time zone |           |          |                           | plain    |             |              | 
+ created_at         | timestamp with time zone |           | not null | now()                     | plain    |             |              | 
+ created_by         | uuid                     |           |          |                           | plain    |             |              | 
+ updated_at         | timestamp with time zone |           | not null | now()                     | plain    |             |              | 
+ deleted_at         | timestamp with time zone |           |          |                           | plain    |             |              | 
+Indexes:
+    "pk_content_risk_flags" PRIMARY KEY, btree (id)
+    "ix_content_risk_flags_episode_status" btree (episode_id, status)
+    "ix_content_risk_flags_org_id" btree (org_id)
+    "uq_content_risk_flags_idempotency" UNIQUE, btree (episode_id, source, start_sec, risk_type) WHERE deleted_at IS NULL
+Check constraints:
+    "ck_content_risk_flags_authorized_needs_authorization" CHECK (status::text <> 'authorized'::text OR authorization_id IS NOT NULL)
+    "ck_content_risk_flags_confidence_only_for_ai" CHECK (source::text = 'ai'::text OR ai_confidence IS NULL)
+    "ck_content_risk_flags_confidence_range" CHECK (ai_confidence IS NULL OR ai_confidence >= 0::numeric AND ai_confidence <= 1::numeric)
+    "ck_content_risk_flags_end_after_start" CHECK (end_sec > start_sec)
+    "ck_content_risk_flags_excerpt_len" CHECK (char_length(transcript_excerpt) >= 1 AND char_length(transcript_excerpt) <= 2000)
+    "ck_content_risk_flags_false_positive_needs_note" CHECK (status::text <> 'false_positive'::text OR resolution_note IS NOT NULL AND btrim(resolution_note) <> ''::text)
+    "ck_content_risk_flags_note_len" CHECK (resolution_note IS NULL OR char_length(resolution_note) <= 2000)
+    "ck_content_risk_flags_resolved_at_when_closed" CHECK ((status::text = 'open'::text) = (resolved_at IS NULL))
+    "ck_content_risk_flags_risk_type_valid" CHECK (risk_type::text = ANY (ARRAY['third_party_info'::character varying, 'undisclosed_business_data'::character varying, 'unauthorized_brand'::character varying, 'other'::character varying]::text[]))
+    "ck_content_risk_flags_source_valid" CHECK (source::text = ANY (ARRAY['ai'::character varying, 'staff'::character varying]::text[]))
+    "ck_content_risk_flags_start_sec_non_negative" CHECK (start_sec >= 0)
+    "ck_content_risk_flags_status_valid" CHECK (status::text = ANY (ARRAY['open'::character varying, 'removed'::character varying, 'authorized'::character varying, 'false_positive'::character varying]::text[]))
+Foreign-key constraints:
+    "fk_content_risk_flags_authorization_id_podcast_authorizations" FOREIGN KEY (authorization_id) REFERENCES podcast_authorizations(id) ON DELETE RESTRICT
+    "fk_content_risk_flags_episode_id_podcast_episodes" FOREIGN KEY (episode_id) REFERENCES podcast_episodes(id) ON DELETE RESTRICT
+Access method: heap
+
+
+>>> \d+ podcast_episodes
+                                                           Table "public.podcast_episodes"
+     Column     |           Type           | Collation | Nullable |          Default           | Storage  | Compression | Stats target | Description 
+----------------+--------------------------+-----------+----------+----------------------------+----------+-------------+--------------+-------------
+ id             | uuid                     |           | not null |                            | plain    |             |              | 
+ org_id         | uuid                     |           | not null |                            | plain    |             |              | 
+ site_id        | uuid                     |           |          |                            | plain    |             |              | 
+ episode_no     | integer                  |           | not null |                            | plain    |             |              | 
+ title          | character varying(200)   |           | not null |                            | extended |             |              | 
+ publish_state  | character varying(16)    |           | not null | 'draft'::character varying | extended |             |              | 
+ transcript_uri | character varying(500)   |           |          |                            | extended |             |              | 
+ created_at     | timestamp with time zone |           | not null | now()                      | plain    |             |              | 
+ created_by     | uuid                     |           |          |                            | plain    |             |              | 
+ updated_at     | timestamp with time zone |           | not null | now()                      | plain    |             |              | 
+ deleted_at     | timestamp with time zone |           |          |                            | plain    |             |              | 
+Indexes:
+    "pk_podcast_episodes" PRIMARY KEY, btree (id)
+    "ix_podcast_episodes_org_id" btree (org_id)
+    "uq_podcast_episodes_org_episode_no" UNIQUE CONSTRAINT, btree (org_id, episode_no)
+Check constraints:
+    "ck_podcast_episodes_publish_state_valid" CHECK (publish_state::text = ANY (ARRAY['draft'::character varying, 'scheduled'::character varying, 'published'::character varying]::text[]))
+Referenced by:
+    TABLE "content_risk_flags" CONSTRAINT "fk_content_risk_flags_episode_id_podcast_episodes" FOREIGN KEY (episode_id) REFERENCES podcast_episodes(id) ON DELETE RESTRICT
+    TABLE "podcast_authorizations" CONSTRAINT "fk_podcast_authorizations_episode_id_podcast_episodes" FOREIGN KEY (episode_id) REFERENCES podcast_episodes(id) ON DELETE RESTRICT
+Access method: heap
+
+
+>>> \d+ podcast_authorizations
+                                                       Table "public.podcast_authorizations"
+   Column    |           Type           | Collation | Nullable |           Default           | Storage  | Compression | Stats target | Description 
+-------------+--------------------------+-----------+----------+-----------------------------+----------+-------------+--------------+-------------
+ id          | uuid                     |           | not null |                             | plain    |             |              | 
+ org_id      | uuid                     |           | not null |                             | plain    |             |              | 
+ episode_id  | uuid                     |           | not null |                             | plain    |             |              | 
+ doc_no      | character varying(64)    |           | not null |                             | extended |             |              | 
+ status      | character varying(16)    |           | not null | 'active'::character varying | extended |             |              | 
+ signed_at   | timestamp with time zone |           |          |                             | plain    |             |              | 
+ valid_until | timestamp with time zone |           |          |                             | plain    |             |              | 
+ scope       | character varying(500)   |           |          |                             | extended |             |              | 
+ file_ref    | character varying(500)   |           |          |                             | extended |             |              | 
+ created_at  | timestamp with time zone |           | not null | now()                       | plain    |             |              | 
+ created_by  | uuid                     |           |          |                             | plain    |             |              | 
+ updated_at  | timestamp with time zone |           | not null | now()                       | plain    |             |              | 
+ deleted_at  | timestamp with time zone |           |          |                             | plain    |             |              | 
+Indexes:
+    "pk_podcast_authorizations" PRIMARY KEY, btree (id)
+    "ix_podcast_authorizations_episode_id" btree (episode_id)
+    "ix_podcast_authorizations_org_id" btree (org_id)
+Check constraints:
+    "ck_podcast_authorizations_status_valid" CHECK (status::text = ANY (ARRAY['active'::character varying, 'revoked'::character varying, 'expired'::character varying]::text[]))
+Foreign-key constraints:
+    "fk_podcast_authorizations_episode_id_podcast_episodes" FOREIGN KEY (episode_id) REFERENCES podcast_episodes(id) ON DELETE RESTRICT
+Referenced by:
+    TABLE "content_risk_flags" CONSTRAINT "fk_content_risk_flags_authorization_id_podcast_authorizations" FOREIGN KEY (authorization_id) REFERENCES podcast_authorizations(id) ON DELETE RESTRICT
+Access method: heap
+
+
+>>> SELECT indexname, indexdef FROM pg_indexes WHERE tablename = 'content_risk_flags';
+              indexname               |                                                                               indexdef                                                                               
+--------------------------------------+----------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ pk_content_risk_flags                | CREATE UNIQUE INDEX pk_content_risk_flags ON public.content_risk_flags USING btree (id)
+ ix_content_risk_flags_episode_status | CREATE INDEX ix_content_risk_flags_episode_status ON public.content_risk_flags USING btree (episode_id, status)
+ ix_content_risk_flags_org_id         | CREATE INDEX ix_content_risk_flags_org_id ON public.content_risk_flags USING btree (org_id)
+ uq_content_risk_flags_idempotency    | CREATE UNIQUE INDEX uq_content_risk_flags_idempotency ON public.content_risk_flags USING btree (episode_id, source, start_sec, risk_type) WHERE (deleted_at IS NULL)
+(4 rows)
+
+
+>>> SELECT conname, pg_get_constraintdef(oid) FROM pg_constraint WHERE conrelid = 'content_risk_flags'::regclass ORDER BY conname;
+                            conname                            |                                                                                              pg_get_constraintdef                                                                                               
+---------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------
+ ck_content_risk_flags_authorized_needs_authorization          | CHECK ((((status)::text <> 'authorized'::text) OR (authorization_id IS NOT NULL)))
+ ck_content_risk_flags_confidence_only_for_ai                  | CHECK ((((source)::text = 'ai'::text) OR (ai_confidence IS NULL)))
+ ck_content_risk_flags_confidence_range                        | CHECK (((ai_confidence IS NULL) OR ((ai_confidence >= (0)::numeric) AND (ai_confidence <= (1)::numeric))))
+ ck_content_risk_flags_end_after_start                         | CHECK ((end_sec > start_sec))
+ ck_content_risk_flags_excerpt_len                             | CHECK (((char_length(transcript_excerpt) >= 1) AND (char_length(transcript_excerpt) <= 2000)))
+ ck_content_risk_flags_false_positive_needs_note               | CHECK ((((status)::text <> 'false_positive'::text) OR ((resolution_note IS NOT NULL) AND (btrim(resolution_note) <> ''::text))))
+ ck_content_risk_flags_note_len                                | CHECK (((resolution_note IS NULL) OR (char_length(resolution_note) <= 2000)))
+ ck_content_risk_flags_resolved_at_when_closed                 | CHECK ((((status)::text = 'open'::text) = (resolved_at IS NULL)))
+ ck_content_risk_flags_risk_type_valid                         | CHECK (((risk_type)::text = ANY ((ARRAY['third_party_info'::character varying, 'undisclosed_business_data'::character varying, 'unauthorized_brand'::character varying, 'other'::character varying])::text[])))
+ ck_content_risk_flags_source_valid                            | CHECK (((source)::text = ANY ((ARRAY['ai'::character varying, 'staff'::character varying])::text[])))
+ ck_content_risk_flags_start_sec_non_negative                  | CHECK ((start_sec >= 0))
+ ck_content_risk_flags_status_valid                            | CHECK (((status)::text = ANY ((ARRAY['open'::character varying, 'removed'::character varying, 'authorized'::character varying, 'false_positive'::character varying])::text[])))
+ fk_content_risk_flags_authorization_id_podcast_authorizations | FOREIGN KEY (authorization_id) REFERENCES podcast_authorizations(id) ON DELETE RESTRICT
+ fk_content_risk_flags_episode_id_podcast_episodes             | FOREIGN KEY (episode_id) REFERENCES podcast_episodes(id) ON DELETE RESTRICT
+ pk_content_risk_flags                                         | PRIMARY KEY (id)
+(15 rows)
+
